@@ -1,0 +1,28 @@
+# Environment
+.env
+
+# Database & uploads (local data, not for version control)
+data/
+uploads/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# HuggingFace model cache (large files)
+~/.cache/huggingface/

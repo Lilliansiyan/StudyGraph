@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>备考规划助手</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F5F4EF;--surface:#FFFFFF;--border:#E6E4DE;--text:#0E0E0C;--muted:#84837B;
+  --forest:#1A6940;--forest-d:#124D2E;--forest-l:#E2F2E9;
+  --amber:#D97706;--amber-l:#FEF3DC;--danger:#DC3545;
+  --radius:12px;--radius-sm:6px;--radius-xl:24px;
+  --shadow:0 1px 3px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04);
+  --shadow-md:0 4px 16px rgba(0,0,0,.08),0 1px 4px rgba(0,0,0,.04);
+  --mono:'SF Mono','Fira Code','Consolas',monospace;
+}
+body{font-family:-apple-system,'PingFang SC','Microsoft YaHei','Helvetica Neue',sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased}
+/* Layout */
+.shell{display:flex;min-height:100vh;max-width:1040px;margin:0 auto;padding:0 24px}
+/* Nav */
+.thread-nav{width:196px;flex-shrink:0;padding:48px 0;position:sticky;top:0;height:100vh}
+.brand{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--text);margin-bottom:36px;display:flex;align-items:center;gap:8px}
+.brand-dot{width:8px;height:8px;border-radius:50%;background:var(--forest)}
+.steps{position:relative;padding-left:24px}
+.steps::before{content:'';position:absolute;left:8px;top:10px;bottom:10px;width:2px;
+  background:var(--border);border-radius:2px}
+.progress-line{position:absolute;left:8px;top:10px;width:2px;background:var(--forest);
+  border-radius:2px;transition:height .4s ease}
+.step-item{position:relative;padding:7px 0 7px 18px;cursor:pointer}
+.step-item::before{content:'';position:absolute;left:-16px;top:50%;transform:translateY(-50%);
+  width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid var(--border);
+  transition:all .2s;z-index:1}
+.step-item.active::before{border-color:var(--forest);background:var(--forest);
+  box-shadow:0 0 0 4px var(--forest-l)}
+.step-item.done::before{border-color:var(--forest);background:var(--forest)}
+.step-item.active .step-label{color:var(--forest);font-weight:700}
+.step-item.done .step-label{color:var(--muted)}
+.step-num{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.06em;
+  display:block;margin-bottom:1px}
+.step-label{font-size:13px;color:var(--muted);transition:color .15s}
+/* Main */
+.main{flex:1;padding:48px 0 80px 48px;border-left:1px solid var(--border);min-width:0}
+.page{display:none}.page.active{display:block}
+/* Page header */
+.page-header{margin-bottom:36px}
+.eyebrow{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.1em;
+  text-transform:uppercase;margin-bottom:10px}
+.page-header h2{font-size:32px;font-weight:800;letter-spacing:-.025em;line-height:1.15}
+.page-header p{margin-top:10px;color:var(--muted);font-size:14px;max-width:480px}
+/* Countdown strip — signature element */
+.countdown-strip{background:var(--text);color:#fff;border-radius:var(--radius);
+  padding:24px 28px;margin-bottom:24px;display:flex;align-items:center;
+  justify-content:space-between;gap:16px}
+.countdown-num{font-size:56px;font-weight:800;color:var(--amber);font-family:var(--mono);
+  line-height:1;letter-spacing:-.04em}
+.countdown-unit{font-size:18px;font-weight:600;color:rgba(255,255,255,.6)}
+.countdown-label{font-size:11px;color:rgba(255,255,255,.45);font-family:var(--mono);
+  letter-spacing:.08em;text-transform:uppercase;display:block;margin-bottom:6px}
+.countdown-subject{font-size:16px;font-weight:700;color:#fff}
+.countdown-date{font-size:12px;color:rgba(255,255,255,.45);margin-top:3px;font-family:var(--mono)}
+@keyframes pulse-amber{0%,100%{opacity:1}50%{opacity:.55}}
+.countdown-strip.urgent .countdown-num{animation:pulse-amber 1.8s ease-in-out infinite}
+/* Stats row */
+.plan-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.stat-card{background:var(--surface);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+.stat-val{font-size:28px;font-weight:800;letter-spacing:-.03em;font-family:var(--mono);line-height:1}
+.stat-lbl{font-size:12px;color:var(--muted);margin-top:4px}
+/* Forms */
+.field{margin-bottom:20px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.field label .hint{font-weight:400;color:var(--muted);margin-left:6px}
+input[type="text"],input[type="number"],input[type="date"],select{
+  width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);
+  background:var(--surface);font-size:14px;font-family:inherit;color:var(--text);
+  transition:border-color .15s,box-shadow .15s;appearance:none}
+input:focus,select:focus{outline:none;border-color:var(--forest);box-shadow:0 0 0 3px var(--forest-l)}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 22px;
+  border-radius:var(--radius-xl);font-size:14px;font-weight:600;font-family:inherit;
+  cursor:pointer;border:1.5px solid transparent;transition:all .15s}
+.btn-primary{background:var(--forest);color:#fff}
+.btn-primary:hover{background:var(--forest-d);transform:translateY(-1px);
+  box-shadow:0 4px 12px rgba(26,105,64,.25)}
+.btn-ghost{background:transparent;border-color:var(--border);color:var(--text)}
+.btn-ghost:hover{background:var(--surface);box-shadow:var(--shadow)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.btn-row{display:flex;gap:10px;margin-top:28px}
+/* Upload */
+.upload-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:48px 24px;
+  text-align:center;cursor:pointer;transition:all .2s;background:var(--surface)}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--forest);background:var(--forest-l)}
+.upload-icon{font-size:28px;margin-bottom:12px;display:block}
+.upload-zone p{color:var(--muted);font-size:14px}
+.upload-zone strong{color:var(--forest)}
+#file-input{display:none}
+.upload-status{margin-top:16px;padding:12px 16px;border-radius:var(--radius-sm);font-size:13px;display:none}
+.upload-status.loading{background:var(--bg);color:var(--muted);display:block}
+.upload-status.success{background:var(--forest-l);color:var(--forest-d);display:block}
+.upload-status.error{background:#fee;color:var(--danger);display:block}
+/* Subject bar */
+.subject-bar{display:flex;align-items:center;gap:10px;margin-bottom:24px;padding:10px 16px;
+  background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);
+  font-size:13px;color:var(--muted)}
+.subject-name{font-weight:700;color:var(--text);font-size:14px}
+/* KP cards */
+.kp-list{display:flex;flex-direction:column;gap:10px;margin-bottom:24px}
+.kp-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px 18px;box-shadow:var(--shadow)}
+.kp-name{font-weight:700;font-size:14px}
+.kp-desc{font-size:13px;color:var(--muted);margin-top:3px}
+.kp-meta{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center}
+.weight-bar-wrap{flex:1;max-width:80px;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+.weight-bar{height:100%;background:var(--forest);border-radius:2px}
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:20px;
+  font-size:11px;font-family:var(--mono);background:var(--bg);color:var(--muted)}
+.badge.weight{background:var(--forest-l);color:var(--forest-d);font-weight:600}
+.dep-tag{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;
+  font-size:11px;background:var(--amber-l);color:var(--amber)}
+/* Plan */
+.plan-day{margin-bottom:24px}
+.plan-day-header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.plan-date{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:72px}
+.plan-day-line{flex:1;height:1px;background:var(--border)}
+.plan-tasks{display:flex;flex-direction:column;gap:6px}
+.task-card{display:flex;align-items:center;gap:12px;padding:11px 16px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);transition:box-shadow .15s}
+.task-card:hover{box-shadow:var(--shadow-md)}
+.task-dot{width:8px;height:8px;border-radius:50%;background:var(--forest-l);border:2px solid var(--forest);flex-shrink:0}
+.task-name{font-size:14px;flex:1;font-weight:500}
+.task-hours{font-family:var(--mono);font-size:12px;color:var(--muted)}
+/* Checkin */
+.task-card.completed{opacity:.5}
+.task-card.completed .task-name{text-decoration:line-through;color:var(--muted)}
+.mastery-group{display:flex;gap:5px;margin-left:auto}
+.mastery-btn{padding:4px 10px;border-radius:20px;font-size:11px;font-family:var(--mono);
+  border:1.5px solid var(--border);background:var(--bg);cursor:pointer;color:var(--muted);
+  transition:all .15s;white-space:nowrap}
+.mastery-btn:hover{border-color:var(--forest);color:var(--forest);background:var(--forest-l)}
+.mastery-btn.active-mastered{background:var(--forest);color:#fff;border-color:var(--forest)}
+.mastery-btn.active-needs_review{background:var(--amber-l);color:var(--amber);border-color:var(--amber)}
+.mastery-btn.active-dont_understand{background:#fee;color:var(--danger);border-color:var(--danger)}
+.rebalance-notice{padding:14px 18px;background:var(--amber-l);border-left:3px solid var(--amber);
+  border-radius:var(--radius);font-size:13px;color:#92500A;margin-bottom:20px;display:none;font-weight:500}
+/* Misc */
+.notice{padding:12px 16px;border-radius:var(--radius-sm);font-size:13px;margin-bottom:20px}
+.notice-info{background:var(--forest-l);color:var(--forest-d);border-left:3px solid var(--forest)}
+.notice-warn{background:var(--amber-l);color:var(--amber);border-left:3px solid var(--amber)}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);
+  border-top-color:var(--forest);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:640px){
+  .thread-nav{display:none}
+  .main{padding:24px 0;border-left:none}
+  .field-row{grid-template-columns:1fr}
+  .plan-stats{grid-template-columns:repeat(2,1fr)}
+  .countdown-num{font-size:40px}
+  .mastery-group{flex-wrap:wrap}
+}
+/* Dashboard */
+.dash-link{font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;
+  padding:6px 4px;margin-bottom:20px;letter-spacing:.02em;transition:color .15s;display:block}
+.dash-link:hover{color:var(--text)}
+.subjects-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:28px}
+.subject-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);
+  padding:18px 20px 16px;box-shadow:var(--shadow);cursor:pointer;transition:all .15s;position:relative;overflow:hidden}
+.subject-card:hover{box-shadow:var(--shadow-md);transform:translateY(-2px);border-color:var(--forest)}
+.subject-card-name{font-weight:700;font-size:15px;margin-bottom:6px;padding-right:60px}
+.subject-card-meta{font-size:12px;color:var(--muted);font-family:var(--mono)}
+.subject-card-days{font-size:26px;font-weight:800;font-family:var(--mono);color:var(--amber);line-height:1;text-align:right}
+.subject-card-days-lbl{font-size:10px;color:var(--muted);font-family:var(--mono);text-align:right}
+.subject-card.urgent .subject-card-days{color:var(--danger)}
+.today-section{margin-bottom:32px}
+.section-title{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);font-family:var(--mono);margin-bottom:10px}
+.today-row{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;box-shadow:var(--shadow)}
+.today-subject-tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;
+  background:var(--forest-l);color:var(--forest-d);flex-shrink:0;font-family:var(--mono)}
+.today-name{flex:1;font-size:14px;font-weight:500}
+.today-hours{font-family:var(--mono);font-size:12px;color:var(--muted);flex-shrink:0}
+.today-total{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;
+  background:var(--text);color:#fff;border-radius:var(--radius);margin-top:4px}
+.today-total-num{font-size:22px;font-weight:800;font-family:var(--mono);color:var(--amber)}
+.kp-source{font-size:11px;color:var(--muted);margin-top:2px;font-family:var(--mono);letter-spacing:.01em}
+</style>
+</head>
+<body>
+<div class="shell">
+<nav class="thread-nav">
+  <div class="brand"><span class="brand-dot"></span>备考助手</div>
+  <div class="dash-link" onclick="goDashboard()">← 总览</div>
+  <div class="steps" id="steps">
+    <div class="progress-line" id="progress-line"></div>
+    <div class="step-item active" data-step="1" onclick="goStep(1)">
+      <span class="step-num">01</span><span class="step-label">创建科目</span>
+    </div>
+    <div class="step-item" data-step="2" onclick="goStep(2)">
+      <span class="step-num">02</span><span class="step-label">上传材料</span>
+    </div>
+    <div class="step-item" data-step="3" onclick="goStep(3)">
+      <span class="step-num">03</span><span class="step-label">知识图谱</span>
+    </div>
+    <div class="step-item" data-step="4" onclick="goStep(4)">
+      <span class="step-num">04</span><span class="step-label">学习计划</span>
+    </div>
+    <div class="step-item" data-step="5" onclick="goStep(5)">
+      <span class="step-num">05</span><span class="step-label">每日打卡</span>
+    </div>
+  </div>
+</nav>
+<main class="main">
+<!-- Page 0: Dashboard -->
+<div class="page active" id="page-0">
+  <div class="page-header">
+    <div class="eyebrow">Dashboard</div>
+    <h2>备考总览</h2>
+    <p>查看所有科目进度，今日跨科任务一览。</p>
+  </div>
+  <div class="today-section">
+    <div class="section-title">今日任务</div>
+    <div id="today-list"><div class="notice notice-info" style="font-size:13px">加载中...</div></div>
+    <div class="today-total" id="today-total" style="display:none">
+      <span style="font-size:13px">今日合计学习时长</span>
+      <div style="display:flex;align-items:baseline;gap:4px">
+        <span class="today-total-num" id="today-total-h">0</span>
+        <span style="font-size:13px;color:rgba(255,255,255,.5)">小时</span>
+      </div>
+    </div>
+  </div>
+  <div class="section-title">我的科目</div>
+  <div class="subjects-grid" id="subjects-grid"></div>
+  <button class="btn btn-primary" onclick="startNew()">+ 新建科目</button>
+</div>
+<!-- Page 1 -->
+<div class="page" id="page-1">
+  <div class="page-header">
+    <div class="eyebrow">Step 01</div>
+    <h2>创建科目</h2>
+    <p>输入考试信息，AI 将根据考试日期和每日可用时长生成最优复习路径。</p>
+  </div>
+  <form id="subject-form" onsubmit="createSubject(event)">
+    <div class="field"><label>科目名称</label>
+      <input type="text" id="f-name" placeholder="如：高等数学、运营管理" required></div>
+    <div class="field-row">
+      <div class="field"><label>学分</label>
+        <input type="number" id="f-credits" placeholder="3" step="0.5" min="0.5" max="10" required></div>
+      <div class="field"><label>考试日期</label>
+        <input type="date" id="f-date" required></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>科目类型</label>
+        <select id="f-type">
+          <option value="problem_based">做题依赖型（数学 / 物理）</option>
+          <option value="knowledge_based">知识掌握型（历史 / 管理）</option>
+        </select></div>
+      <div class="field"><label>每日学习时长 <span class="hint">小时</span></label>
+        <input type="number" id="f-hours" value="2" step="0.5" min="0.5" max="12" required></div>
+    </div>
+    <div class="btn-row">
+      <button type="submit" class="btn btn-primary" id="create-btn">创建科目</button>
+    </div>
+  </form>
+</div>
+<!-- Page 2 -->
+<div class="page" id="page-2">
+  <div class="page-header">
+    <div class="eyebrow">Step 02</div>
+    <h2>上传材料</h2>
+    <p>支持 PDF 和 PPTX。优先上传历年真题，AI 将以此标定知识点权重。</p>
+  </div>
+  <div id="subject-bar-2" class="subject-bar" style="display:none">
+    当前科目：<span class="subject-name" id="current-subject-name">—</span>
+  </div>
+  <div class="notice notice-info">优先上传 <strong>历年真题</strong>（权重最高），其次 PPT / 课件。</div>
+  <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()"
+       ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+    <span class="upload-icon">⬆</span>
+    <p><strong>点击上传</strong>或将文件拖拽至此</p>
+    <p style="margin-top:6px;font-size:12px;color:var(--muted)">PDF · PPTX · 最大 50 MB</p>
+  </div>
+  <input type="file" id="file-input" accept=".pdf,.pptx,.ppt" onchange="uploadFile(this.files[0])">
+  <div class="upload-status" id="upload-status"></div>
+  <div class="btn-row" style="margin-top:24px">
+    <button class="btn btn-ghost" onclick="goStep(1)">← 返回</button>
+    <button class="btn btn-primary" id="next-to-3" onclick="goStep(3)" disabled>查看知识图谱 →</button>
+  </div>
+</div>
+<!-- Page 3 -->
+<div class="page" id="page-3">
+  <div class="page-header">
+    <div class="eyebrow">Step 03</div>
+    <h2>知识图谱</h2>
+    <p>AI 已推荐依赖顺序。确认后系统对知识点拓扑排序，生成最优复习路径。</p>
+  </div>
+  <div id="subject-bar-3" class="subject-bar" style="display:none">
+    当前科目：<span class="subject-name" id="current-subject-name-3">—</span>
+  </div>
+  <div id="graph-loading" class="notice notice-info" style="display:none">
+    <span class="spinner"></span>加载知识图谱中...
+  </div>
+  <div id="kp-list" class="kp-list"></div>
+  <div id="dep-editor" style="margin-bottom:24px;display:none">
+    <div class="section-title" style="margin-bottom:10px">编辑依赖关系</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <select id="dep-from" style="flex:1;min-width:140px;padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-family:inherit;font-size:13px;background:var(--surface)"></select>
+      <span style="color:var(--muted);font-size:12px;flex-shrink:0">→ 前置于 →</span>
+      <select id="dep-to" style="flex:1;min-width:140px;padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-family:inherit;font-size:13px;background:var(--surface)"></select>
+      <button class="btn btn-ghost" onclick="addDep()" style="flex-shrink:0;padding:8px 14px">+ 添加</button>
+    </div>
+    <div id="dep-list-editor"></div>
+    <button class="btn btn-ghost" id="save-deps-btn" onclick="saveDeps()" style="margin-top:12px;display:none">保存依赖关系</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-ghost" onclick="goStep(2)">← 返回</button>
+    <button class="btn btn-primary" id="confirm-graph-btn" onclick="confirmGraph()" disabled>
+      确认图谱，生成计划 →
+    </button>
+  </div>
+</div>
+<!-- Page 4 -->
+<div class="page" id="page-4">
+  <div class="page-header">
+    <div class="eyebrow">Step 04</div>
+    <h2>学习计划</h2>
+    <p>按知识点依赖顺序和权重排布，高频考点优先安排。</p>
+  </div>
+  <div id="subject-bar-4" class="subject-bar" style="display:none">
+    当前科目：<span class="subject-name" id="current-subject-name-4">—</span>
+    <span style="flex:1"></span>
+    <span id="plan-summary" style="font-family:var(--mono);font-size:12px"></span>
+  </div>
+  <div id="countdown-strip" class="countdown-strip" style="display:none">
+    <div>
+      <span class="countdown-label">距考试还有</span>
+      <div style="display:flex;align-items:baseline;gap:8px;margin-top:4px">
+        <span class="countdown-num" id="countdown-days">—</span>
+        <span class="countdown-unit">天</span>
+      </div>
+    </div>
+    <div style="text-align:right">
+      <div class="countdown-subject" id="countdown-subject">—</div>
+      <div class="countdown-date" id="countdown-exam-date">—</div>
+    </div>
+  </div>
+  <div class="plan-stats" id="plan-stats" style="display:none">
+    <div class="stat-card"><div class="stat-val" id="stat-days">—</div><div class="stat-lbl">复习天数</div></div>
+    <div class="stat-card"><div class="stat-val" id="stat-hours">—</div><div class="stat-lbl">总时长（h）</div></div>
+    <div class="stat-card"><div class="stat-val" id="stat-kps">—</div><div class="stat-lbl">知识点数</div></div>
+  </div>
+  <div id="plan-loading" class="notice notice-info" style="display:none">
+    <span class="spinner"></span>正在生成学习计划...
+  </div>
+  <div id="plan-list"></div>
+  <div class="btn-row">
+    <button class="btn btn-ghost" onclick="goStep(3)">← 返回</button>
+    <button class="btn btn-ghost" onclick="startNew()">+ 新建科目</button>
+    <button class="btn btn-primary" id="go-checkin-btn" onclick="goStep(5)" style="display:none">今日打卡 →</button>
+  </div>
+</div>
+<!-- Page 5 -->
+<div class="page" id="page-5">
+  <div class="page-header">
+    <div class="eyebrow">Step 05</div>
+    <h2>每日打卡</h2>
+    <p>标记今日任务完成情况，遇到不会的知识点系统将自动重排后续计划。</p>
+  </div>
+  <div id="subject-bar-5" class="subject-bar" style="display:none">
+    当前科目：<span class="subject-name" id="current-subject-name-5">—</span>
+    <span style="flex:1"></span>
+    <span id="checkin-date" style="font-family:var(--mono);font-size:12px"></span>
+  </div>
+  <div class="rebalance-notice" id="rebalance-notice"></div>
+  <div id="checkin-list" class="plan-tasks" style="margin-bottom:24px"></div>
+  <div class="btn-row">
+    <button class="btn btn-ghost" onclick="goStep(4)">← 返回计划</button>
+    <button class="btn btn-primary" id="submit-checkin-btn" onclick="submitCheckin()">提交打卡</button>
+  </div>
+</div>
+</main>
+</div>
+<script>
+const API='';
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+let state={subjectId:null,subjectName:null,examDate:null,graphConfirmed:false,planGenerated:false};
+let currentGraph=null;let editedDeps=[];let depsChanged=false;
+
+function goStep(n){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+n).classList.add('active');
+  document.querySelectorAll('.step-item').forEach(el=>{
+    const s=+el.dataset.step;
+    el.classList.remove('active','done');
+    if(s===n)el.classList.add('active');
+    else if(s<n)el.classList.add('done');
+  });
+  const stepsEl=document.querySelector('.steps');
+  const items=document.querySelectorAll('.step-item');
+  const pct=(n-1)/(items.length-1);
+  document.getElementById('progress-line').style.height=(pct*(stepsEl.offsetHeight-20))+'px';
+  if(n===3&&state.subjectId)loadGraph();
+  if(n===4&&state.subjectId&&state.graphConfirmed)loadPlan();
+  if(n===5&&state.subjectId)loadCheckin();
+}
+
+async function createSubject(e){
+  e.preventDefault();
+  const btn=document.getElementById('create-btn');
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span>创建中...';
+  const body={
+    name:document.getElementById('f-name').value.trim(),
+    credits:+document.getElementById('f-credits').value,
+    exam_date:document.getElementById('f-date').value,
+    subject_type:document.getElementById('f-type').value,
+    daily_study_hours:+document.getElementById('f-hours').value,
+  };
+  try{
+    const res=await fetch(API+'/subjects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!res.ok)throw new Error(await res.text());
+    const data=await res.json();
+    state.subjectId=data.id;state.subjectName=data.name;state.examDate=data.exam_date;
+    updateSubjectBars();goStep(2);
+  }catch(err){alert('创建失败：'+err.message);}
+  finally{btn.disabled=false;btn.textContent='创建科目';}
+}
+
+function updateSubjectBars(){
+  ['2','3','4','5'].forEach(n=>{const b=document.getElementById('subject-bar-'+n);if(b)b.style.display='flex';});
+  ['current-subject-name','current-subject-name-3','current-subject-name-4','current-subject-name-5'].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.textContent=state.subjectName;
+  });
+}
+
+function onDragOver(e){e.preventDefault();document.getElementById('upload-zone').classList.add('dragover');}
+function onDragLeave(){document.getElementById('upload-zone').classList.remove('dragover');}
+function onDrop(e){e.preventDefault();onDragLeave();const f=e.dataTransfer.files[0];if(f)uploadFile(f);}
+
+async function uploadFile(file){
+  if(!state.subjectId){alert('请先创建科目');return;}
+  const status=document.getElementById('upload-status');
+  status.className='upload-status loading';
+  status.innerHTML='<span class="spinner"></span>解析材料、提取知识点中（约 30–60 秒）...';
+  const form=new FormData();form.append('file',file);
+  try{
+    const res=await fetch(API+'/subjects/'+state.subjectId+'/upload',{method:'POST',body:form});
+    if(!res.ok)throw new Error(await res.text());
+    const graph=await res.json();
+    status.className='upload-status success';
+    status.textContent='✓ 识别到 '+graph.knowledge_points.length+' 个知识点，'+graph.dependencies.length+' 条依赖关系';
+    document.getElementById('next-to-3').disabled=false;
+  }catch(err){status.className='upload-status error';status.textContent='上传失败：'+err.message;}
+}
+
+async function loadGraph(){
+  const loading=document.getElementById('graph-loading');
+  const list=document.getElementById('kp-list');
+  const btn=document.getElementById('confirm-graph-btn');
+  loading.style.display='block';list.innerHTML='';
+  try{
+    const res=await fetch(API+'/subjects/'+state.subjectId+'/knowledge-graph');
+    if(!res.ok)throw new Error(await res.text());
+    const graph=await res.json();
+    loading.style.display='none';renderGraph(graph);
+    btn.disabled=graph.confirmed;
+    if(graph.confirmed){btn.textContent='✓ 已确认';state.graphConfirmed=true;}
+  }catch(err){loading.style.display='none';list.innerHTML='<div class="notice notice-warn">'+err.message+'</div>';}
+}
+
+function renderGraph(graph){
+  currentGraph=graph;editedDeps=[...graph.dependencies];depsChanged=false;
+  const list=document.getElementById('kp-list');
+  const depMap={};
+  graph.dependencies.forEach(d=>{if(!depMap[d.to_id])depMap[d.to_id]=[];depMap[d.to_id].push(d.from_id);});
+  const kpMap={};graph.knowledge_points.forEach(kp=>kpMap[kp.id]=kp);
+  const maxW=Math.max(...graph.knowledge_points.map(k=>k.weight),1);
+  list.innerHTML=graph.knowledge_points.map((kp,i)=>{
+    const prereqs=(depMap[kp.id]||[]).map(fid=>'<span class="dep-tag">← '+esc(kpMap[fid]?.name||fid)+'</span>').join('');
+    const barW=Math.round((kp.weight/maxW)*100);
+    return '<div class="kp-card">'
+      +'<div class="kp-name">'+esc((i+1)+'. '+kp.name)+'</div>'
+      +'<div class="kp-desc">'+esc(kp.description||'')+'</div>'
+      +'<div class="kp-source">'+(kp.source?'📍 '+esc(kp.source):'')+'</div>'
+      +'<div class="kp-meta"><span class="badge weight">权重 '+Math.round(kp.weight*10)/10+'</span>'
+      +'<div class="weight-bar-wrap"><div class="weight-bar" style="width:'+barW+'%"></div></div>'
+      +'<span class="badge">'+kp.estimated_hours+'h</span>'+prereqs+'</div></div>';
+  }).join('');
+  populateDepSelects(graph.knowledge_points);
+  renderDepsEditor();
+  document.getElementById('dep-editor').style.display='block';
+}
+
+function populateDepSelects(kps){
+  const opts=kps.map(kp=>'<option value="'+esc(kp.id)+'">'+esc(kp.name)+'</option>').join('');
+  document.getElementById('dep-from').innerHTML=opts;
+  document.getElementById('dep-to').innerHTML=opts;
+}
+
+function renderDepsEditor(){
+  if(!currentGraph)return;
+  const kpMap={};currentGraph.knowledge_points.forEach(kp=>kpMap[kp.id]=kp);
+  const list=document.getElementById('dep-list-editor');
+  if(editedDeps.length===0){
+    list.innerHTML='<div style="font-size:13px;color:var(--muted);padding:8px 0">暂无依赖关系</div>';return;
+  }
+  list.innerHTML=editedDeps.map((d,i)=>
+    '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">'
+    +'<span class="dep-tag">'+esc(kpMap[d.from_id]?.name||d.from_id)+'</span>'
+    +'<span style="color:var(--muted);font-size:12px">→ 前置于 →</span>'
+    +'<span class="dep-tag">'+esc(kpMap[d.to_id]?.name||d.to_id)+'</span>'
+    +'<button onclick="removeDep('+i+')" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--danger);font-size:16px;line-height:1;padding:0 4px">×</button></div>'
+  ).join('');
+}
+
+function addDep(){
+  const fromId=document.getElementById('dep-from').value;
+  const toId=document.getElementById('dep-to').value;
+  if(fromId===toId){alert('前置和后置不能是同一个知识点');return;}
+  if(editedDeps.some(d=>d.from_id===fromId&&d.to_id===toId)){alert('该依赖关系已存在');return;}
+  editedDeps.push({from_id:fromId,to_id:toId});
+  depsChanged=true;
+  document.getElementById('save-deps-btn').style.display='inline-flex';
+  renderDepsEditor();
+}
+
+function removeDep(index){
+  editedDeps.splice(index,1);
+  depsChanged=true;
+  document.getElementById('save-deps-btn').style.display='inline-flex';
+  renderDepsEditor();
+}
+
+async function saveDeps(){
+  const btn=document.getElementById('save-deps-btn');
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span>保存中...';
+  try{
+    const res=await fetch(API+'/subjects/'+state.subjectId+'/knowledge-graph/dependencies',{
+      method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(editedDeps)});
+    if(!res.ok)throw new Error(await res.text());
+    depsChanged=false;currentGraph.dependencies=editedDeps;
+    btn.style.display='none';
+  }catch(err){alert('保存失败：'+err.message);}
+  finally{btn.disabled=false;btn.textContent='保存依赖关系';}
+}
+
+async function confirmGraph(){
+  const btn=document.getElementById('confirm-graph-btn');
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span>确认中...';
+  try{
+    const res=await fetch(API+'/subjects/'+state.subjectId+'/knowledge-graph/confirm',{method:'POST'});
+    if(!res.ok)throw new Error(await res.text());
+    state.graphConfirmed=true;btn.textContent='✓ 已确认';goStep(4);
+  }catch(err){alert('确认失败：'+err.message);btn.disabled=false;btn.textContent='确认图谱，生成计划 →';}
+}
+
+async function loadPlan(){
+  const loading=document.getElementById('plan-loading');
+  const list=document.getElementById('plan-list');
+  loading.style.display='block';list.innerHTML='';
+  try{
+    const method=state.planGenerated?'GET':'POST';
+    const res=await fetch(API+'/subjects/'+state.subjectId+'/study-plan',{method});
+    if(!res.ok)throw new Error(await res.text());
+    const plan=await res.json();
+    loading.style.display='none';state.planGenerated=true;
+    renderCountdown(plan);renderPlan(plan);
+    document.getElementById('go-checkin-btn').style.display='inline-flex';
+  }catch(err){loading.style.display='none';list.innerHTML='<div class="notice notice-warn">'+err.message+'</div>';}
+}
+
+function renderCountdown(plan){
+  if(!state.examDate)return;
+  const strip=document.getElementById('countdown-strip');
+  const statsEl=document.getElementById('plan-stats');
+  const exam=new Date(state.examDate+'T00:00:00');
+  const today=new Date();today.setHours(0,0,0,0);
+  const days=Math.ceil((exam-today)/864e5);
+  document.getElementById('countdown-days').textContent=Math.max(days,0);
+  document.getElementById('countdown-subject').textContent=state.subjectName||'';
+  document.getElementById('countdown-exam-date').textContent='考试日期 '+state.examDate;
+  strip.style.display='flex';
+  if(days<=14)strip.classList.add('urgent');else strip.classList.remove('urgent');
+  statsEl.style.display='grid';
+  const totalH=plan.daily_tasks.reduce((s,t)=>s+t.estimated_hours,0);
+  const kpSet=new Set(plan.daily_tasks.map(t=>t.knowledge_point_id));
+  document.getElementById('stat-days').textContent=Math.max(days,0);
+  document.getElementById('stat-hours').textContent=Math.round(totalH*10)/10;
+  document.getElementById('stat-kps').textContent=kpSet.size;
+  const sumEl=document.getElementById('plan-summary');
+  if(sumEl)sumEl.textContent=plan.total_days+'天 · '+Math.round(totalH*10)/10+'h';
+}
+
+function renderPlan(plan){
+  const list=document.getElementById('plan-list');
+  const grouped={};
+  plan.daily_tasks.forEach(t=>{if(!grouped[t.date])grouped[t.date]=[];grouped[t.date].push(t);});
+  list.innerHTML=Object.entries(grouped).map(([date,tasks])=>{
+    const d=new Date(date+'T00:00:00');
+    const label=d.toLocaleDateString('zh-CN',{month:'short',day:'numeric',weekday:'short'});
+    const dayH=tasks.reduce((s,t)=>s+t.estimated_hours,0);
+    return '<div class="plan-day"><div class="plan-day-header">'
+      +'<span class="plan-date">'+label+'</span>'
+      +'<span class="badge">'+Math.round(dayH*10)/10+'h</span>'
+      +'<div class="plan-day-line"></div></div>'
+      +'<div class="plan-tasks">'+tasks.map(t=>
+        '<div class="task-card"><div class="task-dot"></div>'
+        +'<span class="task-name">'+esc(t.knowledge_point_name)+'</span>'
+        +'<span class="task-hours">'+t.estimated_hours+'h</span></div>'
+      ).join('')+'</div></div>';
+  }).join('');
+}
+
+let checkinState={};
+
+async function loadCheckin(){
+  const res=await fetch(API+'/subjects/'+state.subjectId+'/study-plan');
+  if(!res.ok)return;
+  const plan=await res.json();
+  const today=new Date().toISOString().slice(0,10);
+  document.getElementById('checkin-date').textContent=today;
+  document.getElementById('rebalance-notice').style.display='none';
+  checkinState={};
+  const todayTasks=plan.daily_tasks.filter(t=>t.date===today);
+  const list=document.getElementById('checkin-list');
+  if(todayTasks.length===0){
+    list.innerHTML='<div class="notice notice-info">今天没有安排任务。</div>';return;
+  }
+  list.innerHTML=todayTasks.map(t=>{
+    checkinState[t.knowledge_point_id+'|'+t.date]={completed:t.completed,mastery_level:t.mastery_level||null};
+    const levels=[{k:'mastered',l:'掌握'},{k:'needs_review',l:'需复习'},{k:'dont_understand',l:'完全不会'}];
+    const btns=levels.map(lv=>'<button class="mastery-btn'+(t.mastery_level===lv.k?' active-'+lv.k:'')+'"'
+      +' data-kp="'+t.knowledge_point_id+'" data-date="'+t.date+'" data-level="'+lv.k+'"'
+      +' onclick="setMastery(\''+t.knowledge_point_id+'\',\''+t.date+'\',\''+lv.k+'\',this)">'+lv.l+'</button>').join('');
+    return '<div class="task-card'+(t.completed?' completed':'')+'" id="tc-'+t.knowledge_point_id+'">'
+      +'<input type="checkbox"'+(t.completed?' checked':'')
+      +' onchange="toggleTask(\''+t.knowledge_point_id+'\',\''+t.date+'\',this)">'
+      +'<span class="task-name">'+esc(t.knowledge_point_name)+'</span>'
+      +'<span class="task-hours">'+t.estimated_hours+'h</span>'
+      +'<div class="mastery-group">'+btns+'</div></div>';
+  }).join('');
+}
+
+function toggleTask(kpId,date,cb){
+  const key=kpId+'|'+date;
+  checkinState[key]=checkinState[key]||{};
+  checkinState[key].completed=cb.checked;
+  const card=document.getElementById('tc-'+kpId);
+  if(card)card.classList.toggle('completed',cb.checked);
+}
+
+function setMastery(kpId,date,level,btn){
+  const key=kpId+'|'+date;
+  checkinState[key]=checkinState[key]||{};
+  checkinState[key].mastery_level=level;
+  btn.closest('.mastery-group').querySelectorAll('.mastery-btn').forEach(b=>{
+    b.className='mastery-btn'+(b.dataset.level===level?' active-'+level:'');
+  });
+  if(level==='mastered'){
+    checkinState[key].completed=true;
+    const card=document.getElementById('tc-'+kpId);
+    if(card){card.classList.add('completed');const cb=card.querySelector('input[type=checkbox]');if(cb)cb.checked=true;}
+  }
+}
+
+async function submitCheckin(){
+  const btn=document.getElementById('submit-checkin-btn');
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span>提交中...';
+  const items=Object.entries(checkinState).map(([key,val])=>{
+    const[kpId,date]=key.split('|');
+    return{knowledge_point_id:kpId,date,completed:!!val.completed,mastery_level:val.mastery_level||null};
+  });
+  try{
+    const res=await fetch(API+'/subjects/'+state.subjectId+'/study-plan/checkin',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(items)});
+    if(!res.ok)throw new Error(await res.text());
+    const data=await res.json();
+    if(data.rebalanced){
+      const reasons={overload:'今日积压超载',behind_schedule:'整体进度落后',user_flagged:'有知识点需要加强'};
+      const notice=document.getElementById('rebalance-notice');
+      notice.textContent='计划已自动重排：'+(reasons[data.rebalance_reason]||data.rebalance_reason);
+      notice.style.display='block';
+      renderPlan(data.plan);renderCountdown(data.plan);
+    }
+    await loadCheckin();
+  }catch(err){alert('提交失败：'+err.message);}
+  finally{btn.disabled=false;btn.textContent='提交打卡';}
+}
+
+function startNew(){
+  state={subjectId:null,subjectName:null,examDate:null,graphConfirmed:false,planGenerated:false};
+  currentGraph=null;editedDeps=[];depsChanged=false;
+  document.getElementById('subject-form').reset();
+  document.getElementById('upload-status').className='upload-status';
+  document.getElementById('next-to-3').disabled=true;
+  document.getElementById('kp-list').innerHTML='';
+  document.getElementById('dep-editor').style.display='none';
+  document.getElementById('plan-list').innerHTML='';
+  document.getElementById('checkin-list').innerHTML='';
+  document.getElementById('go-checkin-btn').style.display='none';
+  document.getElementById('countdown-strip').style.display='none';
+  document.getElementById('plan-stats').style.display='none';
+  goStep(1);
+}
+
+async function goDashboard(){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-0').classList.add('active');
+  document.querySelectorAll('.step-item').forEach(el=>el.classList.remove('active','done'));
+  document.getElementById('progress-line').style.height='0px';
+  await loadDashboard();
+}
+
+async function loadDashboard(){
+  try{
+    const res=await fetch(API+'/subjects');
+    if(!res.ok)return;
+    const subjects=await res.json();
+    renderSubjectsGrid(subjects);
+    await loadTodayTasks(subjects);
+  }catch(e){console.error(e);}
+}
+
+function renderSubjectsGrid(subjects){
+  const grid=document.getElementById('subjects-grid');
+  if(subjects.length===0){
+    grid.innerHTML='<div class="notice notice-info" style="font-size:13px">还没有科目，点击下方新建。</div>';
+    return;
+  }
+  const today=new Date();today.setHours(0,0,0,0);
+  grid.innerHTML=subjects.map(s=>{
+    const exam=new Date(s.exam_date+'T00:00:00');
+    const days=Math.max(Math.ceil((exam-today)/864e5),0);
+    const urgent=days<=14;
+    return '<div class="subject-card'+(urgent?' urgent':'')+'" data-id="'+esc(s.id)+'" data-name="'+esc(s.name)+'" data-date="'+esc(s.exam_date)+'" onclick="openSubjectFromCard(this)">'
+      +'<div class="subject-card-name">'+esc(s.name)+'</div>'
+      +'<div class="subject-card-meta">每日 '+s.daily_study_hours+'h · '+esc(s.exam_date)+'</div>'
+      +'<div style="position:absolute;top:14px;right:16px">'
+      +'<div class="subject-card-days">'+days+'</div>'
+      +'<div class="subject-card-days-lbl">天后考试</div></div></div>';
+  }).join('');
+}
+
+async function loadTodayTasks(subjects){
+  const today=new Date().toISOString().slice(0,10);
+  const allTasks=[];
+  await Promise.all(subjects.map(async s=>{
+    try{
+      const r=await fetch(API+'/subjects/'+s.id+'/study-plan');
+      if(!r.ok)return;
+      const plan=await r.json();
+      plan.daily_tasks.filter(t=>t.date===today).forEach(t=>allTasks.push({...t,subjectName:s.name}));
+    }catch(e){}
+  }));
+  const listEl=document.getElementById('today-list');
+  const totalEl=document.getElementById('today-total');
+  if(allTasks.length===0){
+    listEl.innerHTML='<div class="notice notice-info" style="font-size:13px">今天没有安排任务。</div>';
+    totalEl.style.display='none';return;
+  }
+  let totalH=0;
+  listEl.innerHTML=allTasks.map(t=>{
+    totalH+=t.estimated_hours;
+    return '<div class="today-row">'
+      +'<span class="today-subject-tag">'+esc(t.subjectName)+'</span>'
+      +'<span class="today-name">'+esc(t.knowledge_point_name)+'</span>'
+      +'<span class="today-hours">'+t.estimated_hours+'h</span></div>';
+  }).join('');
+  totalEl.style.display='flex';
+  document.getElementById('today-total-h').textContent=Math.round(totalH*10)/10;
+}
+
+function openSubjectFromCard(el){
+  openSubject(el.dataset.id,el.dataset.name,el.dataset.date);
+}
+
+async function openSubject(id,name,examDate){
+  state.subjectId=id;state.subjectName=name;state.examDate=examDate;
+  state.planGenerated=false;state.graphConfirmed=false;
+  updateSubjectBars();
+  try{
+    const r=await fetch(API+'/subjects/'+id+'/study-plan');
+    if(r.ok){state.planGenerated=true;state.graphConfirmed=true;goStep(5);return;}
+    const r2=await fetch(API+'/subjects/'+id+'/knowledge-graph');
+    if(r2.ok){
+      const g=await r2.json();
+      state.graphConfirmed=g.confirmed;
+      goStep(g.confirmed?4:3);return;
+    }
+  }catch(e){}
+  goStep(2);
+}
+
+goDashboard();
+</script>
+</body>
+</html>
